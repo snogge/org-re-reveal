@@ -1834,12 +1834,7 @@ Return PATH unchanged if it starts with \"data:image/\"."
        ext
        ";base64,"
        ;; Base64 content
-       (with-temp-buffer
-         ;; Use insert-file-contents-literally here as base64-encode-region
-         ;; requires bytes, not text.
-         (insert-file-contents-literally clean-path)
-         (base64-encode-region 1 (point-max) 'no-line-break)
-         (buffer-string))))))
+       (org-re-reveal--base64-encode-file clean-path)))))
 
 (defun org-re-reveal--maybe-encode-with-data-uri (path info)
   "Encode image at PATH as data URI if INFO indicates single-file export."
@@ -2849,6 +2844,15 @@ CONTENTS is nil.  INFO is a plist holding contextual information."
     (let ((start (re-search-forward "<[ \t\n]*svg[ \t\n]"))
           (end (re-search-forward "<[ \t\n]*/svg[ \t\n]*>")))
       (concat "<svg " (buffer-substring-no-properties start end)))))
+
+(defun org-re-reveal--base64-encode-file (filename)
+  "Base64-encode the content of FILENAME and return it as a string."
+  (with-temp-buffer
+    ;; Use insert-file-contents-literally here as base64-encode-region
+    ;; requires bytes, not text.
+    (insert-file-contents-literally filename)
+    (base64-encode-region 1 (point-max) 'no-line-breaks)
+    (buffer-string)))
 
 (defun org-re-reveal--format-image-data-uri (link path info)
   "Generate HTML code for embedded image referenced by LINK at PATH with INFO.
