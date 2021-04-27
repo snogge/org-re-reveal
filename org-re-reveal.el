@@ -2028,9 +2028,7 @@ If IN-SINGLE-FILE is non-nil, inline `url' fields if possible."
 			  ;; Todo check file availability as elsewhere
 			  (when (file-readable-p filename)
 				(delete-region start end)
-				(insert "data:image/"
-					    (if (string= extension "svg") "svg+xml" extension)
-						";base64," (org-re-reveal--base64-encode-file filename))))))))
+				(insert (org-re-reveal--base64-inline-image-file filename))))))))
 	(buffer-string)))
 
 (defun org-re-reveal--file-url-to-path (url)
@@ -2895,6 +2893,19 @@ CONTENTS is nil.  INFO is a plist holding contextual information."
     (base64-encode-region 1 (point-max) 'no-line-breaks)
     (buffer-string)))
 
+(defun org-re-reveal--base64-inline-image-file (filename)
+  "Return a \"data:image/EXTENSION;base64:CONTENT\" string to replace FILENAME."
+  ;; This is(was) the same as org-re-reveal--generate-data-uri except
+  ;; for the svg+xml handling
+  (let ((extension (file-name-extension filename)))
+	(concat
+	 "data:image/"
+	 ;; Image type
+	 (if (string= extension "svg") "svg+xml" extension)
+	 ";base64,"
+	 ;; Base64 content
+	 (org-re-reveal--base64-encode-file filename))))
+
 (defun org-re-reveal--format-image-data-uri (link path info)
   "Generate HTML code for embedded image referenced by LINK at PATH with INFO.
 For an svg image, return its svg element.  For other images, return an
@@ -2906,7 +2917,7 @@ img element that embeds the image as data URI."
        "img"
        (org-html--make-attribute-string
         (org-combine-plists
-         (list :src (org-re-reveal--generate-data-uri path))
+         (list :src (org-re-reveal--base64-inline-image-file path))
          ;; Get attribute list from parent element
          ;; Copied from ox-html.el
          (let* ((parent (org-export-get-parent-element link))
