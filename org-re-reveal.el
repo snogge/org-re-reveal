@@ -226,6 +226,7 @@
 
     :translate-alist
     '((headline . org-re-reveal-headline)
+	  (export-block . org-re-export-block)
       (inner-template . org-re-reveal-inner-template)
       (item . org-re-reveal-item)
       (keyword . org-re-reveal-keyword)
@@ -1962,6 +1963,11 @@ holding contextual information."
                    ;; Last head 1. Close all slides.
                    "</section>\n</section>\n"))))
       ret)))
+
+(defun org-re-export-block (export-block contents info)
+    "Transcode a EXPORT-BLOCK object from Org to HTML.
+CONTENTS is nil.  INFO is a plist holding contextual information."
+	(org-html-export-block export-block contents info))
 
 (defun org-re-reveal--read-list (thing)
   "Return THING if it is a list.
