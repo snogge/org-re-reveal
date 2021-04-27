@@ -1992,6 +1992,47 @@ may lead to encoding problems."
     (insert-file-contents-literally file)
     (buffer-string)))
 
+(defun org-re-reveal--read-css (file &optional in-single-file)
+  "Return the content of FILE as a string.
+If IN-SINGLE-FILE is non-nil, inline `url' fields if possible."
+  ;; TODO: Share more code with org-re-reveal--read-file-as-string,
+  ;; such as the raise-error stuff
+  (with-temp-buffer
+    ;; With Emacs 30.0.50, Org mode cannot deal with undecoded file
+    ;; contents any more, see:
+    ;; https://lists.gnu.org/archive/html/emacs-orgmode/2023-02/msg00501.html
+    ;; Thus, do not use `insert-file-contents-literally' any more.
+    ;; Instead, use its code to inhibit further processing and call
+    ;; `insert-file-contents'.
+    (let ((format-alist nil)
+	      (after-insert-file-functions nil)
+          (inhibit-file-name-handlers
+           '(jka-compr-handler image-file-handler epa-file-handler)))
+      (insert-file-contents file))
+	(when in-single-file
+	  (goto-char (point-min))
+	  (while (re-search-forward "\\<url(" nil t)
+		(let ((start (point))
+			  (end (progn
+					 (backward-char)
+					 (forward-sexp)
+					 (backward-char) (point))))
+		  (when (cl-member (char-after start) '(?\" ?')) ; remove any quotes
+			(cl-incf start)
+			(cl-decf end))
+		  (goto-char start)
+		  (unless (looking-at "data:[^;]+;")
+			(let* ((urldata (buffer-substring start end))
+				   (filename (concat (file-name-directory file) urldata))
+				   (extension (file-name-extension filename)))
+			  ;; Todo check file availability as elsewhere
+			  (when (file-readable-p filename)
+				(delete-region start end)
+				(insert "data:image/"
+					    (if (string= extension "svg") "svg+xml" extension)
+						";base64," (org-re-reveal--base64-encode-file filename))))))))
+	(buffer-string)))
+
 (defun org-re-reveal--file-url-to-path (url)
   "Convert URL that points to local files to file path."
   (replace-regexp-in-string
@@ -2014,7 +2055,7 @@ otherwise, generate `<link>' label, with a non-nil STYLE-ID as
     (let ((local-file-name (org-re-reveal--file-url-to-path file-name)))
       (cond ((and in-single-file (file-readable-p local-file-name))
              (concat "<style type=\"text/css\">\n"
-                     (org-re-reveal--read-file-as-string local-file-name t)
+                     (org-re-reveal--read-css local-file-name in-single-file)
                      "\n</style>\n"))
             ((eq in-single-file 'must)
              (org-re-reveal--abort-with-message-box
